@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- SHARED HELPERS ---
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- ENTITY VALIDATORS ---
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() <= 128 &&
+             data.email is string && data.email.size() <= 256 &&
+             (!('reputation' in data) || data.reputation is int) &&
+             (!('level' in data) || data.level is int) &&
+             (!('badges' in data) || data.badges is list) &&
+             (!('challengeProgress' in data) || data.challengeProgress is map) &&
+             (!('impactStats' in data) || (
+               data.impactStats is map &&
+               (!('co2Saved' in data.impactStats) || data.impactStats.co2Saved is number) &&
+               (!('waterSaved' in data.impactStats) || data.impactStats.waterSaved is number) &&
+               (!('wasteDiverted' in data.impactStats) || data.impactStats.wasteDiverted is number) &&
+               (!('energySaved' in data.impactStats) || data.impactStats.energySaved is number) &&
+               (!('itemsRecycled' in data.impactStats) || data.impactStats.itemsRecycled is int) &&
+               (!('moneySaved' in data.impactStats) || data.impactStats.moneySaved is number)
+             ));
+    }
+
+    function isValidPost(data) {
+      return data.authorId is string && data.authorId.size() <= 128 &&
+             data.title is string && data.title.size() <= 200 &&
+             data.category is string && data.category.size() <= 50 &&
+             (!('content' in data) || data.content is string && data.content.size() <= 5000) &&
+             (!('image' in data) || data.image is string && data.image.size() <= 1000) &&
+             (!('likes' in data) || data.likes is int);
+    }
+
+    function isValidListing(data) {
+      return data.ownerId is string && data.ownerId.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.status in ['active', 'archived', 'exchanged'] &&
+             (!('price' in data) || data.price is string && data.price.size() <= 50) &&
+             (!('location' in data) || data.location is string && data.location.size() <= 200);
+    }
+
+    function isValidScan(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.material is string && data.material.size() <= 100 &&
+             data.category is string && data.category.size() <= 100;
+    }
+
+    // --- RULES ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false; // Prevention of user enumeration
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().uid == request.auth.uid;
+      allow update: if isOwner(userId) && isValidUser(incoming()) && 
+                    incoming().uid == existing().uid &&
+                    incoming().email == existing().email;
+    }
+
+    match /community_posts/{postId} {
+      allow read: if true;
+      allow list: if true;
+      allow create: if isVerified() && isValidId(postId) && isValidPost(incoming()) && incoming().authorId == request.auth.uid;
+      allow update: if isVerified() && isValidId(postId) && 
+                    (isOwner(existing().authorId) || incoming().diff(existing()).affectedKeys().hasOnly(['likes', 'commentsCount'])) &&
+                    isValidPost(incoming()) &&
+                    incoming().authorId == existing().authorId;
+      allow delete: if isSignedIn() && isOwner(existing().authorId);
+    }
+
+    match /marketplace_listings/{listingId} {
+      allow read: if true;
+      allow list: if true;
+      allow create: if isVerified() && isValidId(listingId) && isValidListing(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isVerified() && isValidId(listingId) && isOwner(existing().ownerId) && 
+                    isValidListing(incoming()) &&
+                    incoming().ownerId == existing().ownerId;
+      allow delete: if isSignedIn() && isOwner(existing().ownerId);
+    }
+
+    match /waste_scans/{scanId} {
+      allow get: if isOwner(existing().userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified() && isValidId(scanId) && isValidScan(incoming()) && incoming().userId == request.auth.uid;
+      allow delete: if isSignedIn() && isOwner(existing().userId);
+    }
+  }
+}

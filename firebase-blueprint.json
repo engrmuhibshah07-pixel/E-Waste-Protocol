@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user environmental impact stats and status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "reputation": { "type": "integer" },
+        "level": { "type": "integer" },
+        "badges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "icon": { "type": "string" },
+              "unlockedAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        },
+        "challengeProgress": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" }
+        },
+        "impactStats": {
+          "type": "object",
+          "properties": {
+            "co2Saved": { "type": "number" },
+            "waterSaved": { "type": "number" },
+            "wasteDiverted": { "type": "number" },
+            "energySaved": { "type": "number" },
+            "itemsRecycled": { "type": "integer" },
+            "moneySaved": { "type": "number" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "CommunityPost": {
+      "title": "Community Post",
+      "description": "An idea or project shared by a user.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "image": { "type": "string" },
+        "category": { "type": "string" },
+        "likes": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "title", "category"]
+    },
+    "MarketplaceListing": {
+      "title": "Marketplace Listing",
+      "description": "Material or item available for exchange.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "string" },
+        "location": { "type": "string" },
+        "image": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "archived", "exchanged"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "status"]
+    },
+    "WasteScan": {
+      "title": "Waste Scan",
+      "description": "A record of a material scanned by AI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "material": { "type": "string" },
+        "category": { "type": "string" },
+        "confidence": { "type": "number" },
+        "instructions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "material", "category"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and aggregate stats."
+    },
+    "community_posts/{postId}": {
+      "schema": "CommunityPost",
+      "description": "Shared ideas and tutorials."
+    },
+    "marketplace_listings/{listingId}": {
+      "schema": "MarketplaceListing",
+      "description": "Items available for local exchange."
+    },
+    "waste_scans/{scanId}": {
+      "schema": "WasteScan",
+      "description": "User's AI scanning history."
+    }
+  }
+}

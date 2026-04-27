@@ -1,0 +1,13 @@
+{
+  "name": "Waste-to-Value AI",
+  "description": "An AI-powered ecosystem for waste identification, upcycling suggestions, environmental impact tracking, and community-driven circular economy.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "AI Waste Identification",
+    "Eco Impact Dashboard",
+    "Upcycling Suggestion Engine"
+  ]
+}
